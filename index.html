@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AR Drawing - Sketch & Paint</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            box-sizing: border-box;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #07090e;
+            color: #f8fafc;
+        }
+        /* Thanh trượt cảm ứng mượt mà */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+            cursor: pointer;
+            height: 28px;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            margin-top: -7px;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+            border: 2.5px solid #ffffff;
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]:active::-webkit-slider-thumb {
+            transform: scale(1.25);
+        }
+        /* Hiệu ứng kính mờ hiện đại */
+        .glass-dark {
+            background: rgba(12, 17, 29, 0.85);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .glass-pill {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        /* Ẩn thanh cuộn */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Hiệu ứng nhịp thở cho nút ghi hình */
+        @keyframes pulseRec {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.92); }
+        }
+        .rec-dot {
+            animation: pulseRec 1.2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+    <!-- ===================================================================== -->
+    <!-- 1. MÀN HÌNH CHÀO MỪNG (HOME SCREEN - GIỐNG APP AR DRAWING THẬT)        -->
+    <!-- ===================================================================== -->
+    <section id="homeScreen" class="fixed inset-0 z-50 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950 flex flex-col justify-between p-5 overflow-y-auto">
+        <!-- Header App -->
+        <div class="flex items-center justify-between pt-2">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-sky-500 via-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid fa-wand-magic-sparkles text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight text-white">AR Drawing</h1>
+                    <p class="text-[11px] font-medium text-sky-400">Sketch & Paint Studio</p>
+                </div>
+            </div>
+            <button id="btnShowGuide" class="glass-pill px-3 py-1.5 rounded-full text-xs font-medium text-slate-200 hover:bg-white/10 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-question text-sky-400"></i>
+                <span>Hướng dẫn</span>
+            </button>
+        </div>
+
+        <!-- Khu vực chọn Chế độ & Nút hành động chính -->
+        <div class="my-auto py-4 max-w-md w-full mx-auto space-y-5">
+            <div class="text-center space-y-1.5">
+                <span class="inline-block px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] font-semibold">
+                    Công nghệ Camera Lucida & Bảng Đèn
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+                    Biến Mọi Bức Ảnh Thành Tác Phẩm Vẽ Tay
+                </h2>
+                <p class="text-xs text-slate-400 px-4">
+                    Chiếu hình mẫu qua camera lên giấy thật hoặc đặt giấy trực tiếp lên màn hình để đồ nét chuẩn xác.
+                </p>
+            </div>
+
+            <!-- Chọn Chế độ Vẽ mặc định -->
+            <div class="glass-dark p-1.5 rounded-2xl grid grid-cols-2 gap-1.5">
+                <button id="homeModeCamera" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md transition">
+                    <i class="fa-solid fa-camera"></i>
+                    <span>AR Camera (Giấy)</span>
+                </button>
+                <button id="homeModeLightTable" class="py-2.5 px-3 rounded-xl text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-tablet-screen-button"></i>
+                    <span>Bảng Đèn (Đồ nét)</span>
+                </button>
+            </div>
+
+            <!-- 2 NÚT LỚN CHÍNH GIỐNG APP AR DRAWING -->
+            <div class="grid grid-cols-1 gap-3.5">
+                <!-- Nút 1: Chọn Ảnh Từ Thư Viện / Tệp / Chụp trực tiếp -->
+                <div class="relative group">
+                    <label for="fileInput" class="w-full p-4 rounded-3xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-between shadow-xl shadow-blue-600/25">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-white text-xl">
+                                <i class="fa-solid fa-images"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="text-base font-extrabold text-white">Chọn Ảnh Từ Thư Viện / Tệp</div>
+                                <div class="text-xs text-sky-100/80">Tải ảnh từ máy hoặc chụp ảnh mẫu mới</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-white/80 text-sm mr-1"></i>
+                    </label>
+                    <input type="file" id="fileInput" accept="image/*" class="hidden">
+                </div>
+
+                <!-- Nút 2: Kho Mẫu AR Có Sẵn -->
+                <button id="btnHomeOpenGallery" class="w-full p-4 rounded-3xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-between shadow-xl shadow-purple-600/25">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-white text-xl">
+                            <i class="fa-solid fa-palette"></i>
+                        </div>
+                        <div class="text-left">
+                            <div class="text-base font-extrabold text-white">Kho Mẫu AR Có Sẵn</div>
+                            <div class="text-xs text-purple-100/80">Anime, Động vật, Hoa lá, Chân dung, Ô tô, Kiến trúc</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-white/80 text-sm mr-1"></i>
+                </button>
+            </div>
+
+            <!-- Thanh xem nhanh một số mẫu phổ biến ngay ở trang chủ -->
+            <div class="pt-1">
+                <div class="flex items-center justify-between text-xs mb-2 px-1">
+                    <span class="font-semibold text-slate-300">Mẫu thịnh hành vẽ ngay</span>
+                    <button id="btnQuickSeeAll" class="text-sky-400 font-semibold hover:underline">Xem tất cả &rarr;</button>
+                </div>
+                <div id="homeQuickTemplates" class="grid grid-cols-4 gap-2.5">
+                    <!-- Render 4 mẫu nhanh bằng JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer nhỏ -->
+        <div class="text-center text-[11px] text-slate-500 pb-1">
+            Mẹo: Đặt điện thoại lên cốc thủy tinh hoặc giá đỡ cách mặt giấy 20–30cm để vẽ thoải mái nhất.
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 2. KHÔNG GIAN VẼ AR STUDIO (STAGE)                                    -->
+    <!-- ===================================================================== -->
+    <main id="studioStage" class="relative w-full h-full flex items-center justify-center overflow-hidden bg-black touch-none">
+        
+        <!-- LỚP NỀN 1A: LUỒNG CAMERA SAU / TRƯỚC -->
+        <video id="cameraVideo" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover origin-center transition-transform duration-150"></video>
+
+        <!-- LỚP NỀN 1B: BẢNG ĐÈN (LIGHT TABLE - NỀN TRẮNG SÁNG TỐI ĐA ĐỂ ĐỒ TRỰC TIẾP TRÊN MÀN HÌNH) -->
+        <div id="lightTableBg" class="absolute inset-0 w-full h-full bg-white hidden transition-colors duration-300">
+            <!-- Thanh chỉnh độ sáng/màu nền Bảng Đèn -->
+            <div id="lightTableTint" class="w-full h-full bg-white"></div>
+        </div>
+
+        <!-- LỚP 2: LƯỚI CĂN TỶ LỆ (3x3, 4x4) -->
+        <canvas id="gridCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+
+        <!-- LỚP 3: ẢNH MẪU AR (DI CHUYỂN, ZOOM 2 NGÓN, XOAY, LÀM MỜ, TÁCH NÉT, HÒA TRỘN) -->
+        <div id="arOverlayLayer" class="absolute inset-0 flex items-center justify-center pointer-events-none z-20 overflow-hidden">
+            <canvas id="arImageCanvas" class="origin-center will-change-transform"></canvas>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- THANH CÔNG CỤ TRÊN CÙNG (TOP BAR)                                 -->
+        <!-- ================================================================= -->
+        <header id="topBar" class="fixed top-0 left-0 right-0 z-30 p-3 flex items-center justify-between gap-2 pointer-events-none transition-opacity duration-200">
+            <!-- Nút Quay lại Trang chủ + Chuyển đổi Chế độ AR Camera / Bảng Đèn -->
+            <div class="flex items-center gap-1.5 pointer-events-auto">
+                <button id="btnBackHome" title="Về màn hình chính" class="glass-pill w-10 h-10 rounded-2xl flex items-center justify-center text-white hover:bg-white/15 active:scale-95 shadow-lg">
+                    <i class="fa-solid fa-house text-sm"></i>
+                </button>
+
+                <!-- Bộ chuyển đổi nhanh 2 chế độ: AR Camera <-> Bảng Đèn -->
+                <div class="glass-pill p-1 rounded-2xl flex items-center shadow-lg">
+                    <button id="btnSwitchToCamera" class="px-2.5 py-1.5 rounded-xl bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1 transition">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>AR Cam</span>
+                    </button>
+                    <button id="btnSwitchToLightTable" class="px-2.5 py-1.5 rounded-xl text-slate-300 hover:text-white text-[11px] font-bold flex items-center gap-1 transition">
+                        <i class="fa-solid fa-sun"></i>
+                        <span>Bảng Đèn</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cụm tiện ích góc trên phải: Flash, Đổi Cam, Quay Video Time-lapse, Khóa Màn Hình, Ẩn UI -->
+            <div class="flex items-center gap-1.5 pointer-events-auto">
+                <!-- Đèn Flash (Torch) -->
+                <button id="btnToggleFlash" title="Bật/Tắt đèn Flash" class="glass-pill w-9 h-9 sm:w-10 sm:h-10 rounded-2xl hidden items-center justify-center text-slate-200 hover:text-amber-300 active:scale-95 shadow-lg">
+                    <i class="fa-solid fa-bolt text-xs sm:text-sm"></i>
+                </button>
+
+                <!-- Đổi Camera Trước / Sau -->
+                <button id="btnFlipCamera" title="Đổi Camera Trước / Sau" class="glass-pill w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-slate-200 hover:text-sky-400 active:scale-95 shadow-lg">
+                    <i class="fa-solid fa-camera-rotate text-xs sm:text-sm"></i>
+                </button>
+
+                <!-- Quay Video quá trình vẽ (Time-lapse / Video Recorder) -->
+                <button id="btnRecordVideo" title="Quay video quá trình vẽ" class="glass-pill w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-rose-400 hover:bg-rose-500/20 active:scale-95 shadow-lg">
+                    <i id="iconRecord" class="fa-solid fa-record-vinyl text-xs sm:text-sm"></i>
+                </button>
+
+                <!-- Khóa Màn Hình (Chống chạm nhầm khi đang vẽ) -->
+                <button id="btnLockScreen" title="Khóa màn hình chống chạm nhầm" class="glass-pill w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-amber-400 hover:bg-amber-500/20 active:scale-95 shadow-lg">
+                    <i class="fa-solid fa-lock-open text-xs sm:text-sm"></i>
+                </button>
+
+                <!-- Ẩn / Hiện toàn bộ giao diện -->
+                <button id="btnHideAllUI" title="Ẩn toàn bộ công cụ để tối đa tầm nhìn" class="glass-pill w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-slate-200 hover:bg-white/15 active:scale-95 shadow-lg">
+                    <i class="fa-solid fa-eye-slash text-xs sm:text-sm"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- CHỈ BÁO ĐANG QUAY VIDEO & THỜI GIAN -->
+        <div id="recordingBadge" class="fixed top-16 left-1/2 -translate-x-1/2 z-30 hidden items-center gap-2 bg-rose-600/90 text-white px-3.5 py-1.5 rounded-full text-xs font-bold shadow-xl">
+            <span class="w-2.5 h-2.5 rounded-full bg-white rec-dot"></span>
+            <span id="recordTimer">00:00</span>
+            <button id="btnStopRecordQuick" class="ml-1 underline text-[11px]">Dừng & Lưu</button>
+        </div>
+
+        <!-- NÚT HIỆN LẠI UI KHI ĐANG BẬT CHẾ ĐỘ ẨN TOÀN BỘ GIAO DIỆN -->
+        <button id="btnRestoreUI" class="fixed top-4 right-4 z-40 hidden glass-pill w-11 h-11 rounded-full items-center justify-center text-sky-400 shadow-2xl border border-sky-400/40 active:scale-95">
+            <i class="fa-solid fa-eye text-base"></i>
+        </button>
+
+        <!-- ================================================================= -->
+        <!-- LỚP PHỦ KHÓA MÀN HÌNH AN TOÀN (LOCK SCREEN OVERLAY)               -->
+        <!-- ================================================================= -->
+        <div id="lockScreenOverlay" class="fixed inset-0 z-40 hidden flex-col items-center justify-between p-6 pointer-events-auto">
+            <div class="glass-pill px-4 py-2 rounded-full text-xs text-amber-300 font-semibold flex items-center gap-2 shadow-xl mt-2">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>Đã khóa cảm ứng — Ảnh cố định tuyệt đối để vẽ</span>
+            </div>
+
+            <!-- Nút mở khóa: Nhấn giữ 1.5s (có vòng tròn tiến trình) hoặc Chạm 2 lần -->
+            <div class="flex flex-col items-center gap-2 mb-4">
+                <button id="btnUnlockHold" class="relative overflow-hidden glass-dark px-6 py-3.5 rounded-full text-white text-xs font-bold flex items-center gap-2.5 shadow-2xl border border-amber-400/50 active:scale-95 transition">
+                    <div id="unlockProgressFill" class="absolute inset-0 bg-amber-500/40 w-0 pointer-events-none transition-none"></div>
+                    <i class="fa-solid fa-lock text-amber-400 text-base relative z-10"></i>
+                    <span class="relative z-10">Nhấn giữ 1.5s hoặc Chạm 2 lần để Mở Khóa</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- BẢNG ĐIỀU KHIỂN DƯỚI ĐÁY (BOTTOM SHEET DRAWER)                    -->
+        <!-- ================================================================= -->
+        <section id="bottomControlDock" class="fixed bottom-0 left-0 right-0 z-30 flex flex-col items-center pointer-events-none transition-opacity duration-200">
+            
+            <!-- Hàng nút thao tác nhanh nổi ngay phía trên bảng điều khiển -->
+            <div class="flex items-center gap-2 mb-2 px-3 pointer-events-auto">
+                <button id="btnChangeImageQuick" class="glass-pill px-3 py-2 rounded-full text-xs font-semibold text-white hover:bg-white/15 flex items-center gap-1.5 shadow-lg">
+                    <i class="fa-solid fa-images text-sky-400"></i>
+                    <span>Đổi ảnh</span>
+                </button>
+
+                <button id="btnQuickSketchFilter" class="glass-pill px-3 py-2 rounded-full text-xs font-semibold text-white hover:bg-white/15 flex items-center gap-1.5 shadow-lg">
+                    <i class="fa-solid fa-pen-nib text-fuchsia-400"></i>
+                    <span>Tách nét</span>
+                </button>
+
+                <button id="btnToggleDock" title="Thu gọn / Mở bảng công cụ" class="glass-pill w-9 h-9 rounded-full flex items-center justify-center text-white hover:bg-white/15 shadow-lg">
+                    <i id="iconToggleDock" class="fa-solid fa-chevron-down text-xs"></i>
+                </button>
+            </div>
+
+            <!-- Thân bảng điều khiển trượt -->
+            <div id="bottomDockPanel" class="w-full max-w-xl glass-dark rounded-t-3xl p-4 pb-5 shadow-2xl pointer-events-auto transition-transform duration-300 ease-out">
+                
+                <!-- 4 Tab Công Cụ Chính -->
+                <div class="grid grid-cols-4 gap-1 bg-black/45 p-1 rounded-2xl mb-3.5">
+                    <button data-tab="panelOpacity" class="dock-tab active py-2 rounded-xl text-[11px] sm:text-xs font-bold bg-sky-500 text-white shadow flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-droplet"></i>
+                        <span>Độ mờ</span>
+                    </button>
+                    <button data-tab="panelSketch" class="dock-tab py-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Tách nét</span>
+                    </button>
+                    <button data-tab="panelTransform" class="dock-tab py-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-expand"></i>
+                        <span>Kích cỡ</span>
+                    </button>
+                    <button data-tab="panelCameraTools" class="dock-tab py-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>Tiện ích</span>
+                    </button>
+                </div>
+
+                <!-- TAB 1: ĐỘ MỜ (OPACITY) & CHẾ ĐỘ HÒA TRỘN -->
+                <div id="panelOpacity" class="dock-content space-y-3">
+                    <div class="bg-white/5 p-3 rounded-2xl border border-white/10">
+                        <div class="flex justify-between items-center text-xs mb-1">
+                            <span class="font-semibold text-slate-200">Độ mờ hình mẫu (Opacity)</span>
+                            <span id="lblOpacity" class="font-extrabold text-sky-400">55%</span>
+                        </div>
+                        <input type="range" id="rngOpacity" min="0" max="100" value="55" class="w-full">
+                    </div>
+
+                    <!-- Chế độ hòa trộn (Blend Mode) giúp nhìn xuyên qua giấy cực rõ -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <button data-blend="normal" class="blend-btn active py-2 px-2 rounded-xl bg-sky-500/25 border border-sky-400 text-xs font-semibold text-white transition">
+                            Bình thường
+                        </button>
+                        <button data-blend="multiply" class="blend-btn py-2 px-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 transition">
+                            Hòa trộn tối (Multiply)
+                        </button>
+                        <button data-blend="screen" class="blend-btn py-2 px-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 transition">
+                            Nét sáng (Screen)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 2: TÁCH NÉT THÔNG MINH (EDGE DETECTION / LINE ART) -->
+                <div id="panelSketch" class="dock-content hidden space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnToggleEdge" class="py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold flex items-center justify-center gap-2 transition">
+                            <i class="fa-solid fa-pen-nib text-fuchsia-400"></i>
+                            <span>Bật Tách Nét Vẽ</span>
+                        </button>
+                        <button id="btnToggleInvert" class="py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold flex items-center justify-center gap-2 transition">
+                            <i class="fa-solid fa-yin-yang text-amber-400"></i>
+                            <span>Đảo màu nét</span>
+                        </button>
+                    </div>
+
+                    <!-- Thanh chỉnh độ đậm nhạt của nét tách -->
+                    <div class="bg-white/5 p-3 rounded-2xl border border-white/10">
+                        <div class="flex justify-between items-center text-xs mb-1">
+                            <span class="font-semibold text-slate-200">Độ đậm & Chi tiết nét tách</span>
+                            <span id="lblEdgeStrength" class="font-extrabold text-fuchsia-400">65%</span>
+                        </div>
+                        <input type="range" id="rngEdgeStrength" min="10" max="100" value="65" class="w-full">
+                    </div>
+                </div>
+
+                <!-- TAB 3: KÍCH CỠ, DI CHUYỂN, XOAY & LẬT NGANG -->
+                <div id="panelTransform" class="dock-content hidden space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-white/5 p-2.5 rounded-2xl border border-white/10">
+                            <div class="flex justify-between items-center text-xs mb-0.5">
+                                <span class="text-slate-200 font-semibold">Kích cỡ</span>
+                                <span id="lblScale" class="font-extrabold text-sky-400">100%</span>
+                            </div>
+                            <input type="range" id="rngScale" min="15" max="300" value="100" class="w-full">
+                        </div>
+
+                        <div class="bg-white/5 p-2.5 rounded-2xl border border-white/10">
+                            <div class="flex justify-between items-center text-xs mb-0.5">
+                                <span class="text-slate-200 font-semibold">Góc xoay</span>
+                                <span id="lblRotate" class="font-extrabold text-sky-400">0°</span>
+                            </div>
+                            <input type="range" id="rngRotate" min="-180" max="180" value="0" class="w-full">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="btnMirrorH" class="py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-left-right text-sky-400"></i> Lật ngang
+                        </button>
+                        <button id="btnCenterImage" class="py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-crosshairs text-emerald-400"></i> Căn giữa
+                        </button>
+                        <button id="btnResetAllTransform" class="py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left text-amber-400"></i> Đặt lại
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 4: TIỆN ÍCH CAMERA, ZOOM & LƯỚI TỶ LỆ -->
+                <div id="panelCameraTools" class="dock-content hidden space-y-2.5">
+                    <!-- Thanh Zoom Camera 1x - 3x (hoặc Độ sáng Bảng Đèn) -->
+                    <div id="cameraZoomBox" class="bg-white/5 p-2.5 rounded-2xl border border-white/10">
+                        <div class="flex justify-between items-center text-xs mb-0.5">
+                            <span class="text-slate-200 font-semibold">Zoom Camera (Phóng to giấy)</span>
+                            <span id="lblCamZoom" class="font-extrabold text-emerald-400">1.0x</span>
+                        </div>
+                        <input type="range" id="rngCamZoom" min="10" max="30" value="10" class="w-full">
+                    </div>
+
+                    <div id="lightBrightnessBox" class="hidden bg-white/5 p-2.5 rounded-2xl border border-white/10">
+                        <div class="flex justify-between items-center text-xs mb-0.5">
+                            <span class="text-slate-200 font-semibold">Độ sáng nền Bảng Đèn</span>
+                            <span id="lblLightBright" class="font-extrabold text-amber-400">100%</span>
+                        </div>
+                        <input type="range" id="rngLightBright" min="30" max="100" value="100" class="w-full">
+                    </div>
+
+                    <!-- Lưới căn tỷ lệ & Chụp ảnh thành quả -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-white/5 px-3 py-2 rounded-xl border border-white/10 flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-300">Lưới tỷ lệ:</span>
+                            <select id="selGrid" class="bg-slate-900 text-white text-xs font-bold rounded-lg px-2 py-1 border border-white/15 outline-none">
+                                <option value="none">Tắt</option>
+                                <option value="3x3">3 x 3</option>
+                                <option value="4x4">4 x 4</option>
+                            </select>
+                        </div>
+
+                        <button id="btnSnapshot" class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-camera"></i> Chụp lưu ảnh
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 3. MODAL KHO MẪU AR CÓ SẴN (PHÂN LOẠI CHỦ ĐỀ)                         -->
+    <!-- ===================================================================== -->
+    <div id="galleryModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xl hidden flex-col p-4 sm:p-6">
+        <div class="max-w-2xl w-full mx-auto flex flex-col h-full">
+            <!-- Header Modal -->
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <div>
+                    <h3 class="text-lg font-extrabold text-white">Kho Mẫu AR Có Sẵn</h3>
+                    <p class="text-xs text-slate-400">Chọn chủ đề bên dưới hoặc tải ảnh từ điện thoại</p>
+                </div>
+                <button id="btnCloseGallery" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Thanh lọc Chủ đề (Categories) -->
+            <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-3 shrink-0">
+                <!-- Render bằng JS -->
+            </div>
+
+            <!-- Lưới hiển thị các hình mẫu SVG -->
+            <div id="templateGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto pb-4 flex-1">
+                <!-- Render bằng JS -->
+            </div>
+
+            <!-- Footer Modal -->
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+                <span class="text-[11px] text-slate-400">Hỗ trợ ảnh JPG, PNG, WEBP, SVG</span>
+                <label for="fileInput" class="px-4 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold cursor-pointer flex items-center gap-2 shadow-lg">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span>Duyệt Tệp Ảnh</span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 4. MODAL HƯỚNG DẪN NHANH                                              -->
+    <!-- ===================================================================== -->
+    <div id="guideModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-dark max-w-md w-full rounded-3xl p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-lightbulb text-amber-400"></i> Cách Vẽ Với AR Drawing
+                </h3>
+                <button id="btnCloseGuide" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-slate-300">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <div class="flex gap-3 bg-white/5 p-3 rounded-2xl">
+                    <span class="w-6 h-6 rounded-full bg-sky-500 text-white font-bold flex items-center justify-center shrink-0">1</span>
+                    <div><strong class="text-white">Chế độ AR Camera:</strong> Đặt điện thoại lên một chiếc cốc cao, chân đế hoặc chồng sách sao cho camera sau hướng xuống tờ giấy trắng bên dưới.</div>
+                </div>
+                <div class="flex gap-3 bg-white/5 p-3 rounded-2xl">
+                    <span class="w-6 h-6 rounded-full bg-indigo-500 text-white font-bold flex items-center justify-center shrink-0">2</span>
+                    <div><strong class="text-white">Chế độ Bảng Đèn:</strong> Đặt trực tiếp tờ giấy mỏng lên màn hình điện thoại, khóa màn hình và đồ theo nét sáng hiển thị xuyên qua giấy.</div>
+                </div>
+                <div class="flex gap-3 bg-white/5 p-3 rounded-2xl">
+                    <span class="w-6 h-6 rounded-full bg-fuchsia-500 text-white font-bold flex items-center justify-center shrink-0">3</span>
+                    <div><strong class="text-white">Tách nét & Khóa hình:</strong> Bật <em>Tách nét</em> để chuyển ảnh chụp thành nét chì dễ vẽ, dùng 2 ngón tay chỉnh kích cỡ rồi bấm <em>Khóa màn hình</em> trước khi đặt bút.</div>
+                </div>
+            </div>
+            <button id="btnGotItGuide" class="w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold">
+                Đã hiểu, bắt đầu vẽ ngay!
+            </button>
+        </div>
+    </div>
+
+    <!-- THÔNG BÁO TOAST -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white border border-white/15 px-4 py-2 rounded-full text-xs font-semibold shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200 flex items-center gap-2 whitespace-nowrap">
+        <i class="fa-solid fa-circle-check text-sky-400"></i>
+        <span id="toastText">Thông báo</span>
+    </div>
+
+    <script>
+        /**
+         * AR DRAWING - SKETCH & PAINT (SINGLE FILE WEB APP)
+         * Hỗ trợ Camera Lucida, Bảng Đèn (Light Table), Tách nét Sobel/DoG,
+         * Cảm ứng đa điểm, Khóa màn hình an toàn, Wake Lock & Quay Video quá trình vẽ.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- THAM CHIẾU DOM ---
+            const homeScreen = document.getElementById('homeScreen');
+            const studioStage = document.getElementById('studioStage');
+            const cameraVideo = document.getElementById('cameraVideo');
+            const lightTableBg = document.getElementById('lightTableBg');
+            const lightTableTint = document.getElementById('lightTableTint');
+            const gridCanvas = document.getElementById('gridCanvas');
+            const gridCtx = gridCanvas.getContext('2d');
+            const arImageCanvas = document.getElementById('arImageCanvas');
+            const arCtx = arImageCanvas.getContext('2d', { willReadFrequently: true });
+
+            // --- TRẠNG THÁI ỨNG DỤNG ---
+            const state = {
+                mode: 'camera', // 'camera' | 'lightTable'
+                stream: null,
+                facingMode: 'environment',
+                flashOn: false,
+                hasTorch: false,
+                camZoom: 1,
+
+                // Hình mẫu & Biến đổi
+                sourceImg: null,
+                posX: 0,
+                posY: -25,
+                scale: 1,
+                rotation: 0,
+                mirrorH: false,
+                opacity: 0.55,
+                blendMode: 'normal',
+
+                // Bộ lọc tách nét
+                edgeEnabled: false,
+                edgeStrength: 65,
+                invertEnabled: false,
+
+                // Giao diện & Khóa
+                gridMode: 'none',
+                dockOpen: true,
+                screenLocked: false,
+                uiHidden: false,
+                lightBrightness: 100,
+
+                // Wake Lock & Ghi hình
+                wakeLock: null,
+                mediaRecorder: null,
+                recordedChunks: [],
+                isRecording: false,
+                recordStartTime: 0,
+                recordInterval: null,
+                recordRenderFrameId: null
+            };
+
+            // --- KHO MẪU VECTOR / SVG SẮC NÉT THEO CHỦ ĐỀ ---
+            const AR_TEMPLATES = [
+                {
+                    id: 'anime-girl',
+                    title: 'Nhân Vật Anime',
+                    category: 'Anime/Chibi',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="600" height="660">
+                        <g fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 115 190 C 110 275 150 325 200 335 C 250 325 290 275 285 190"/>
+                            <path d="M 95 205 C 85 120 140 65 200 65 C 260 65 315 120 305 205"/>
+                            <path d="M 110 175 L 135 125 L 155 180 L 185 115 L 205 182 L 230 120 L 255 180 L 285 135"/>
+                            <path d="M 95 205 C 75 265 80 335 105 385 M 305 205 C 325 265 320 335 295 385"/>
+                            <ellipse cx="160" cy="222" rx="20" ry="24"/><circle cx="160" cy="224" r="10" fill="#111"/>
+                            <circle cx="153" cy="215" r="4.5" fill="#fff" stroke="none"/>
+                            <ellipse cx="240" cy="222" rx="20" ry="24"/><circle cx="240" cy="224" r="10" fill="#111"/>
+                            <circle cx="233" cy="215" r="4.5" fill="#fff" stroke="none"/>
+                            <path d="M 138 192 Q 160 183 180 193 M 220 193 Q 240 183 262 192"/>
+                            <path d="M 197 255 L 201 263 M 186 288 Q 200 298 214 288"/>
+                            <path d="M 178 332 L 175 375 M 222 332 L 225 375"/>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'chibi-cat-girl',
+                    title: 'Chibi Tai Mèo',
+                    category: 'Anime/Chibi',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 420" width="600" height="630">
+                        <g fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 115 130 L 100 55 L 160 95 Q 200 85 240 95 L 300 55 L 285 130"/>
+                            <path d="M 110 185 C 105 265 145 305 200 310 C 255 305 295 265 290 185"/>
+                            <path d="M 115 170 L 145 125 L 175 172 L 205 120 L 235 172 L 265 130 L 288 172"/>
+                            <circle cx="158" cy="215" r="22"/><circle cx="158" cy="215" r="11" fill="#111"/>
+                            <circle cx="151" cy="207" r="5" fill="#fff" stroke="none"/>
+                            <circle cx="242" cy="215" r="22"/><circle cx="242" cy="215" r="11" fill="#111"/>
+                            <circle cx="235" cy="207" r="5" fill="#fff" stroke="none"/>
+                            <path d="M 186 258 Q 194 267 200 258 Q 206 267 214 258"/>
+                            <path d="M 155 308 L 135 385 L 265 385 L 245 308"/>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'cute-fox',
+                    title: 'Cáo Con Dễ Thương',
+                    category: 'Động vật',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="600" height="600">
+                        <g fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 115 150 L 95 65 L 168 110 Q 200 105 232 110 L 305 65 L 285 150"/>
+                            <path d="M 115 150 C 80 190 95 245 200 275 C 305 245 320 190 285 150"/>
+                            <path d="M 102 200 Q 155 205 200 275 Q 245 205 298 200"/>
+                            <circle cx="155" cy="182" r="11" fill="#111"/><circle cx="152" cy="178" r="3.5" fill="#fff" stroke="none"/>
+                            <circle cx="245" cy="182" r="11" fill="#111"/><circle cx="242" cy="178" r="3.5" fill="#fff" stroke="none"/>
+                            <polygon points="190,235 210,235 200,248" fill="#111"/>
+                            <path d="M 150 265 C 135 315 145 355 200 355 C 255 355 265 315 250 265"/>
+                            <path d="M 255 330 C 315 340 345 290 320 250 C 300 225 270 255 260 295"/>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'owl-art',
+                    title: 'Cú Mèo Nghệ Thuật',
+                    category: 'Động vật',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 420" width="600" height="630">
+                        <g fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 120 110 L 105 75 L 155 98 Q 200 90 245 98 L 295 75 L 280 110"/>
+                            <ellipse cx="200" cy="225" rx="95" ry="125"/>
+                            <circle cx="162" cy="155" r="32"/><circle cx="162" cy="155" r="13" fill="#111"/>
+                            <circle cx="238" cy="155" r="32"/><circle cx="238" cy="155" r="13" fill="#111"/>
+                            <polygon points="192,175 208,175 200,198" fill="#111"/>
+                            <path d="M 105 205 C 75 245 85 305 125 320 M 295 205 C 325 245 315 305 275 320"/>
+                            <path d="M 155 245 Q 175 260 195 245 M 205 245 Q 225 260 245 245 M 175 275 Q 200 290 225 275"/>
+                            <line x1="70" y1="355" x2="330" y2="355" stroke-width="4.5"/>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'lotus-flower',
+                    title: 'Hoa Sen Thanh Khiết',
+                    category: 'Hoa lá',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 380" width="600" height="570">
+                        <g fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 200 75 C 165 135 165 205 200 255 C 235 205 235 135 200 75 Z"/>
+                            <path d="M 178 115 C 125 145 120 215 185 255"/>
+                            <path d="M 222 115 C 275 145 280 215 215 255"/>
+                            <path d="M 145 150 C 80 165 75 230 175 260"/>
+                            <path d="M 255 150 C 320 165 325 230 225 260"/>
+                            <path d="M 110 205 C 55 215 65 265 165 268"/>
+                            <path d="M 290 205 C 345 215 335 265 235 268"/>
+                            <path d="M 200 268 L 200 350" stroke-width="4"/>
+                            <path d="M 120 315 Q 200 335 280 315"/>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'sakura-branch',
+                    title: 'Nhành Hoa Anh Đào',
+                    category: 'Hoa lá',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 360" width="630" height="540">
+                        <g fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 40 290 Q 180 220 375 120" stroke-width="4.5"/>
+                            <path d="M 165 225 Q 195 165 235 130"/>
+                            <g transform="translate(245, 115)">
+                                <circle cx="0" cy="0" r="8"/>
+                                <path d="M 0 -8 C -15 -35 -5 -50 0 -42 C 5 -50 15 -35 0 -8"/>
+                                <path d="M 8 -2 C 35 -18 50 -8 42 0 C 50 8 35 18 8 2"/>
+                                <path d="M 5 7 C 22 34 12 48 4 40 C -4 48 -14 34 -5 7"/>
+                                <path d="M -8 2 C -35 18 -50 8 -42 0 C -50 -8 -35 -18 -8 -2"/>
+                            </g>
+                            <g transform="translate(135, 195) scale(0.8)">
+                                <circle cx="0" cy="0" r="8"/>
+                                <path d="M 0 -8 C -15 -35 -5 -50 0 -42 C 5 -50 15 -35 0 -8"/>
+                                <path d="M 8 -2 C 35 -18 50 -8 42 0 C 50 8 35 18 8 2"/>
+                                <path d="M 5 7 C 22 34 12 48 4 40 C -4 48 -14 34 -5 7"/>
+                                <path d="M -8 2 C -35 18 -50 8 -42 0 C -50 -8 -35 -18 -8 -2"/>
+                            </g>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'portrait-loomis',
+                    title: 'Tỷ Lệ Chân Dung (Loomis)',
+                    category: 'Chân dung',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 460" width="600" height="690">
+                        <g fill="none" stroke="#111" stroke-width="3" stroke-linecap="round">
+                            <ellipse cx="200" cy="195" rx="115" ry="145"/>
+                            <path d="M 90 235 Q 112 370 200 392 Q 288 370 310 235" stroke-width="3.5"/>
+                            <line x1="200" y1="35" x2="200" y2="415" stroke-dasharray="8,6" stroke="#0284c7"/>
+                            <line x1="75" y1="165" x2="325" y2="165" stroke-dasharray="6,6" stroke="#0284c7"/>
+                            <line x1="75" y1="215" x2="325" y2="215" stroke-dasharray="8,6" stroke="#0284c7"/>
+                            <line x1="98" y1="292" x2="302" y2="292" stroke-dasharray="6,6" stroke="#0284c7"/>
+                            <line x1="122" y1="338" x2="278" y2="338" stroke-dasharray="6,6" stroke="#0284c7"/>
+                            <ellipse cx="150" cy="215" rx="22" ry="11"/><circle cx="150" cy="215" r="5" fill="#111"/>
+                            <ellipse cx="250" cy="215" rx="22" ry="11"/><circle cx="250" cy="215" r="5" fill="#111"/>
+                            <path d="M 186 292 Q 200 302 214 292"/>
+                            <path d="M 166 338 Q 200 350 234 338"/>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'sports-car',
+                    title: 'Siêu Xe Thể Thao',
+                    category: 'Ô tô',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 260" width="690" height="390">
+                        <g fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 35 175 L 45 142 L 130 128 L 195 82 L 325 82 L 395 128 L 428 145 L 425 178 L 372 178"/>
+                            <path d="M 135 178 L 298 178"/>
+                            <path d="M 148 126 L 200 92 L 315 92 L 368 126 Z"/>
+                            <line x1="255" y1="92" x2="255" y2="126"/>
+                            <circle cx="105" cy="178" r="34"/><circle cx="105" cy="178" r="18"/>
+                            <circle cx="335" cy="178" r="34"/><circle cx="335" cy="178" r="18"/>
+                            <path d="M 48 152 L 82 152 M 392 152 L 422 152"/>
+                        </g>
+                    </svg>`
+                },
+                {
+                    id: 'eiffel-tower',
+                    title: 'Tháp Eiffel Paris',
+                    category: 'Kiến trúc',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" width="540" height="720">
+                        <g fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="180" y1="25" x2="180" y2="65" stroke-width="3.5"/>
+                            <path d="M 172 65 L 165 185 L 142 295 L 85 435"/>
+                            <path d="M 188 65 L 195 185 L 218 295 L 275 435"/>
+                            <rect x="155" y="185" width="50" height="14"/>
+                            <rect x="132" y="295" width="96" height="16"/>
+                            <path d="M 122 435 C 135 375 225 375 238 435"/>
+                            <line x1="65" y1="435" x2="295" y2="435" stroke-width="4"/>
+                            <line x1="158" y1="225" x2="202" y2="265"/><line x1="202" y1="225" x2="158" y2="265"/>
+                            <line x1="138" y1="325" x2="222" y2="365"/><line x1="222" y1="325" x2="138" y2="365"/>
+                        </g>
+                    </svg>`
+                }
+            ];
+
+            // Chuyển đổi chuỗi SVG thành Data URL ổn định
+            function svgToUrl(svgString) {
+                return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString.trim());
+            }
+
+            // --- HIỂN THỊ THÔNG BÁO TOAST ---
+            let toastTimer;
+            function showToast(msg) {
+                const toast = document.getElementById('toast');
+                document.getElementById('toastText').textContent = msg;
+                toast.classList.remove('opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2400);
+            }
+
+            // --- WAKE LOCK API: GIỮ MÀN HÌNH LUÔN SÁNG KHI VẼ LÂU ---
+            async function requestWakeLock() {
+                try {
+                    if ('wakeLock' in navigator && !state.wakeLock) {
+                        state.wakeLock = await navigator.wakeLock.request('screen');
+                        state.wakeLock.addEventListener('release', () => {
+                            state.wakeLock = null;
+                        });
+                    }
+                } catch (e) {
+                    // Trình duyệt hoặc thiết bị không hỗ trợ Wake Lock
+                }
+            }
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && homeScreen.classList.contains('hidden')) {
+                    requestWakeLock();
+                }
+            });
+
+            // --- QUẢN LÝ CAMERA & CHẾ ĐỘ BẢNG ĐÈN (LIGHT TABLE) ---
+            async function startCamera() {
+                stopCamera();
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            facingMode: { ideal: state.facingMode },
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 }
+                        },
+                        audio: false
+                    });
+                    state.stream = stream;
+                    cameraVideo.srcObject = stream;
+                    cameraVideo.classList.remove('hidden');
+                    lightTableBg.classList.add('hidden');
+
+                    // Kiểm tra đèn Flash (Torch)
+                    const track = stream.getVideoTracks()[0];
+                    const caps = track.getCapabilities ? track.getCapabilities() : {};
+                    const btnFlash = document.getElementById('btnToggleFlash');
+                    if (caps.torch) {
+                        state.hasTorch = true;
+                        btnFlash.classList.remove('hidden');
+                        btnFlash.classList.add('flex');
+                    } else {
+                        state.hasTorch = false;
+                        btnFlash.classList.add('hidden');
+                        btnFlash.classList.remove('flex');
+                    }
+                } catch (err) {
+                    // Tự động chuyển sang chế độ Bảng Đèn nếu không mở được Camera
+                    setStudioMode('lightTable');
+                    showToast('Không truy cập được Camera — Đã chuyển sang Bảng Đèn');
+                }
+            }
+
+            function stopCamera() {
+                if (state.stream) {
+                    state.stream.getTracks().forEach(t => t.stop());
+                    state.stream = null;
+                }
+                state.flashOn = false;
+                document.getElementById('btnToggleFlash').classList.add('hidden');
+                document.getElementById('btnToggleFlash').classList.remove('flex');
+            }
+
+            function setStudioMode(newMode) {
+                state.mode = newMode;
+                const btnCam = document.getElementById('btnSwitchToCamera');
+                const btnLight = document.getElementById('btnSwitchToLightTable');
+                const camZoomBox = document.getElementById('cameraZoomBox');
+                const lightBrightBox = document.getElementById('lightBrightnessBox');
+
+                if (newMode === 'camera') {
+                    btnCam.className = 'px-2.5 py-1.5 rounded-xl bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1 transition';
+                    btnLight.className = 'px-2.5 py-1.5 rounded-xl text-slate-300 hover:text-white text-[11px] font-bold flex items-center gap-1 transition';
+                    camZoomBox.classList.remove('hidden');
+                    lightBrightBox.classList.add('hidden');
+                    startCamera();
+                } else {
+                    stopCamera();
+                    cameraVideo.classList.add('hidden');
+                    lightTableBg.classList.remove('hidden');
+                    btnLight.className = 'px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-[11px] font-bold flex items-center gap-1 transition';
+                    btnCam.className = 'px-2.5 py-1.5 rounded-xl text-slate-300 hover:text-white text-[11px] font-bold flex items-center gap-1 transition';
+                    camZoomBox.classList.add('hidden');
+                    lightBrightBox.classList.remove('hidden');
+                    showToast('Chế độ Bảng Đèn: Đặt giấy trực tiếp lên màn hình');
+                }
+            }
+
+            // Chuyển đổi chế độ ngay trên màn hình chính
+            document.getElementById('homeModeCamera').addEventListener('click', () => {
+                state.mode = 'camera';
+                document.getElementById('homeModeCamera').className = 'py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md transition';
+                document.getElementById('homeModeLightTable').className = 'py-2.5 px-3 rounded-xl text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition';
+            });
+
+            document.getElementById('homeModeLightTable').addEventListener('click', () => {
+                state.mode = 'lightTable';
+                document.getElementById('homeModeLightTable').className = 'py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-xs font-bold flex items-center justify-center gap-2 shadow-md transition';
+                document.getElementById('homeModeCamera').className = 'py-2.5 px-3 rounded-xl text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition';
+            });
+
+            document.getElementById('btnSwitchToCamera').addEventListener('click', () => {
+                if (state.mode !== 'camera') setStudioMode('camera');
+            });
+            document.getElementById('btnSwitchToLightTable').addEventListener('click', () => {
+                if (state.mode !== 'lightTable') setStudioMode('lightTable');
+            });
+
+            // Đèn Flash (Torch API)
+            document.getElementById('btnToggleFlash').addEventListener('click', async () => {
+                if (!state.stream || !state.hasTorch) return;
+                const track = state.stream.getVideoTracks()[0];
+                try {
+                    state.flashOn = !state.flashOn;
+                    await track.applyConstraints({ advanced: [{ torch: state.flashOn }] });
+                    const btn = document.getElementById('btnToggleFlash');
+                    btn.classList.toggle('text-amber-400', state.flashOn);
+                    btn.classList.toggle('bg-amber-500/25', state.flashOn);
+                    showToast(state.flashOn ? 'Đã bật đèn Flash' : 'Đã tắt đèn Flash');
+                } catch (e) {
+                    showToast('Không thể bật đèn Flash trên camera này');
+                }
+            });
+
+            // Đổi Camera Trước / Sau
+            document.getElementById('btnFlipCamera').addEventListener('click', () => {
+                if (state.mode !== 'camera') {
+                    setStudioMode('camera');
+                    return;
+                }
+                state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+                startCamera();
+                showToast(state.facingMode === 'environment' ? 'Camera Sau' : 'Camera Trước');
+            });
+
+            // Zoom Camera 1x - 3x
+            document.getElementById('rngCamZoom').addEventListener('input', (e) => {
+                state.camZoom = parseInt(e.target.value) / 10;
+                document.getElementById('lblCamZoom').textContent = `${state.camZoom.toFixed(1)}x`;
+                cameraVideo.style.transform = `scale(${state.camZoom})`;
+            });
+
+            // Độ sáng nền Bảng Đèn
+            document.getElementById('rngLightBright').addEventListener('input', (e) => {
+                state.lightBrightness = parseInt(e.target.value);
+                document.getElementById('lblLightBright').textContent = `${state.lightBrightness}%`;
+                const lum = Math.round((state.lightBrightness / 100) * 255);
+                lightTableTint.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
+            });
+
+            // --- TẢI ẢNH MẪU & THUẬT TOÁN TÁCH NÉT THÔNG MINH (SOBEL LINE ART) ---
+            function openStudioWithImage(srcUrl) {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    state.sourceImg = img;
+                    const maxDim = 920;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        const r = Math.min(maxDim / w, maxDim / h);
+                        w = Math.round(w * r);
+                        h = Math.round(h * r);
+                    }
+                    arImageCanvas.width = w;
+                    arImageCanvas.height = h;
+
+                    // Tự căn tỷ lệ vừa màn hình
+                    const fit = Math.min((window.innerWidth * 0.78) / w, (window.innerHeight * 0.62) / h, 1.25);
+                    state.scale = parseFloat(fit.toFixed(2));
+                    state.posX = 0;
+                    state.posY = -25;
+                    state.rotation = 0;
+                    state.mirrorH = false;
+
+                    syncTransformUI();
+                    renderImageCanvas();
+                    applyTransformCSS();
+
+                    // Chuyển từ Home Screen sang Studio
+                    homeScreen.classList.add('hidden');
+                    galleryModal.classList.add('hidden');
+                    galleryModal.classList.remove('flex');
+                    setStudioMode(state.mode);
+                    requestWakeLock();
+                };
+                img.src = srcUrl;
+            }
+
+            function renderImageCanvas() {
+                if (!state.sourceImg) return;
+                const w = arImageCanvas.width;
+                const h = arImageCanvas.height;
+
+                arCtx.clearRect(0, 0, w, h);
+                arCtx.save();
+                if (!state.edgeEnabled && state.invertEnabled) {
+                    arCtx.filter = 'invert(100%)';
+                }
+                arCtx.drawImage(state.sourceImg, 0, 0, w, h);
+                arCtx.restore();
+
+                // Nếu bật Tách Nét Thông Minh (Sobel Edge Detection)
+                if (state.edgeEnabled) {
+                    processSobelLineArt(w, h, state.edgeStrength, state.invertEnabled);
+                }
+            }
+
+            function processSobelLineArt(w, h, strengthPct, invertToWhiteLines) {
+                const imgData = arCtx.getImageData(0, 0, w, h);
+                const src = imgData.data;
+                const gray = new Float32Array(w * h);
+
+                // Chuyển ảnh sang thang độ xám (Luminance)
+                for (let i = 0; i < w * h; i++) {
+                    const idx = i * 4;
+                    gray[i] = src[idx] * 0.299 + src[idx + 1] * 0.587 + src[idx + 2] * 0.114;
+                }
+
+                const outData = arCtx.createImageData(w, h);
+                const dst = outData.data;
+                // Ngưỡng nhạy tỷ lệ nghịch với độ đậm nét người dùng chọn
+                const threshold = Math.max(18, 165 - strengthPct * 1.35);
+
+                for (let y = 1; y < h - 1; y++) {
+                    for (let x = 1; x < w - 1; x++) {
+                        const i = y * w + x;
+                        const gx = -gray[i - w - 1] + gray[i - w + 1]
+                                   - 2 * gray[i - 1] + 2 * gray[i + 1]
+                                   - gray[i + w - 1] + gray[i + w + 1];
+                        const gy = -gray[i - w - 1] - 2 * gray[i - w] - gray[i - w + 1]
+                                   + gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1];
+                        const mag = Math.sqrt(gx * gx + gy * gy);
+                        const idx = i * 4;
+
+                        if (mag > threshold) {
+                            const lineVal = invertToWhiteLines ? 255 : 12;
+                            dst[idx] = lineVal;
+                            dst[idx + 1] = lineVal;
+                            dst[idx + 2] = lineVal;
+                            dst[idx + 3] = Math.min(255, (mag - threshold) * 2.4 + 90);
+                        } else {
+                            // Nền trong suốt hoàn toàn để nhìn rõ tờ giấy bên dưới
+                            dst[idx + 3] = 0;
+                        }
+                    }
+                }
+                arCtx.putImageData(outData, 0, 0);
+            }
+
+            function applyTransformCSS() {
+                const sx = state.mirrorH ? -state.scale : state.scale;
+                arImageCanvas.style.transform = `translate(${state.posX}px, ${state.posY}px) rotate(${state.rotation}deg) scale(${sx}, ${state.scale})`;
+                arImageCanvas.style.opacity = state.opacity;
+                arImageCanvas.style.mixBlendMode = state.blendMode;
+            }
+
+            function syncTransformUI() {
+                const scalePct = Math.round(state.scale * 100);
+                document.getElementById('rngScale').value = Math.min(Math.max(scalePct, 15), 300);
+                document.getElementById('lblScale').textContent = `${scalePct}%`;
+
+                document.getElementById('rngRotate').value = Math.round(state.rotation);
+                document.getElementById('lblRotate').textContent = `${Math.round(state.rotation)}°`;
+            }
+
+            // --- XỬ LÝ CHỌN TỆP ẢNH TỪ THƯ VIỆN / MÁY ---
+            document.getElementById('fileInput').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => openStudioWithImage(ev.target.result);
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            });
+
+            // --- KHỞI TẠO KHO MẪU AR CÓ SẴN & MẪU NHANH TRANG CHỦ ---
+            let activeCategory = 'Tất cả';
+            function initTemplates() {
+                const categories = ['Tất cả', ...new Set(AR_TEMPLATES.map(t => t.category))];
+                const catContainer = document.getElementById('categoryTabs');
+                const gridContainer = document.getElementById('templateGrid');
+                const homeQuick = document.getElementById('homeQuickTemplates');
+
+                // Render 4 mẫu nhanh ở Trang chủ
+                AR_TEMPLATES.slice(0, 4).forEach(tpl => {
+                    const url = svgToUrl(tpl.svg);
+                    const btn = document.createElement('button');
+                    btn.className = 'bg-white rounded-2xl p-2 flex flex-col items-center gap-1 hover:ring-2 hover:ring-sky-400 active:scale-95 transition shadow-md';
+                    btn.innerHTML = `
+                        <img src="${url}" alt="${tpl.title}" class="w-full h-14 object-contain">
+                        <span class="text-[10px] font-bold text-slate-800 truncate w-full text-center">${tpl.title}</span>
+                    `;
+                    btn.addEventListener('click', () => openStudioWithImage(url));
+                    homeQuick.appendChild(btn);
+                });
+
+                // Render các tab chủ đề trong Modal
+                function renderCategoryButtons() {
+                    catContainer.innerHTML = '';
+                    categories.forEach(cat => {
+                        const btn = document.createElement('button');
+                        const isActive = cat === activeCategory;
+                        btn.className = isActive
+                            ? 'px-3.5 py-1.5 rounded-full bg-sky-500 text-white text-xs font-bold shrink-0 shadow'
+                            : 'px-3.5 py-1.5 rounded-full bg-white/10 text-slate-300 hover:bg-white/20 text-xs font-semibold shrink-0';
+                        btn.textContent = cat;
+                        btn.addEventListener('click', () => {
+                            activeCategory = cat;
+                            renderCategoryButtons();
+                            renderTemplateCards();
+                        });
+                        catContainer.appendChild(btn);
+                    });
+                }
+
+                // Render danh sách thẻ mẫu SVG
+                function renderTemplateCards() {
+                    gridContainer.innerHTML = '';
+                    const filtered = activeCategory === 'Tất cả'
+                        ? AR_TEMPLATES
+                        : AR_TEMPLATES.filter(t => t.category === activeCategory);
+
+                    filtered.forEach(tpl => {
+                        const url = svgToUrl(tpl.svg);
+                        const card = document.createElement('button');
+                        card.className = 'bg-white rounded-2xl p-3 flex flex-col items-center gap-2 hover:ring-2 hover:ring-sky-400 active:scale-95 transition shadow-lg';
+                        card.innerHTML = `
+                            <div class="w-full h-28 flex items-center justify-center">
+                                <img src="${url}" alt="${tpl.title}" class="max-h-full max-w-full object-contain">
+                            </div>
+                            <div class="w-full text-center">
+                                <div class="text-xs font-extrabold text-slate-900 truncate">${tpl.title}</div>
+                                <div class="text-[10px] font-semibold text-indigo-600">${tpl.category}</div>
+                            </div>
+                        `;
+                        card.addEventListener('click', () => openStudioWithImage(url));
+                        gridContainer.appendChild(card);
+                    });
+                }
+
+                renderCategoryButtons();
+                renderTemplateCards();
+            }
+
+            // Mở / Đóng Modal Kho Mẫu & Hướng dẫn
+            const galleryModal = document.getElementById('galleryModal');
+            document.getElementById('btnHomeOpenGallery').addEventListener('click', () => {
+                galleryModal.classList.remove('hidden');
+                galleryModal.classList.add('flex');
+            });
+            document.getElementById('btnQuickSeeAll').addEventListener('click', () => {
+                galleryModal.classList.remove('hidden');
+                galleryModal.classList.add('flex');
+            });
+            document.getElementById('btnChangeImageQuick').addEventListener('click', () => {
+                galleryModal.classList.remove('hidden');
+                galleryModal.classList.add('flex');
+            });
+            document.getElementById('btnCloseGallery').addEventListener('click', () => {
+                galleryModal.classList.add('hidden');
+                galleryModal.classList.remove('flex');
+            });
+
+            document.getElementById('btnBackHome').addEventListener('click', () => {
+                stopCamera();
+                homeScreen.classList.remove('hidden');
+            });
+
+            const guideModal = document.getElementById('guideModal');
+            document.getElementById('btnShowGuide').addEventListener('click', () => {
+                guideModal.classList.remove('hidden');
+                guideModal.classList.add('flex');
+            });
+            document.getElementById('btnCloseGuide').addEventListener('click', () => {
+                guideModal.classList.add('hidden');
+                guideModal.classList.remove('flex');
+            });
+            document.getElementById('btnGotItGuide').addEventListener('click', () => {
+                guideModal.classList.add('hidden');
+                guideModal.classList.remove('flex');
+            });
+
+            // --- CẢM ỨNG ĐA ĐIỂM (1 NGÓN KÉO, 2 NGÓN PHÓNG TO & XOAY) + CHUỘT ---
+            let dragging = false;
+            let startX = 0, startY = 0;
+            let pinchStartDist = 0, pinchStartAngle = 0;
+            let pinchStartScale = 1, pinchStartRot = 0;
+
+            function getDist(t1, t2) {
+                return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+            }
+            function getAngle(t1, t2) {
+                return Math.atan2(t2.clientY - t1.clientY, t2.clientX - t1.clientX) * 180 / Math.PI;
+            }
+
+            studioStage.addEventListener('touchstart', (e) => {
+                if (state.screenLocked) return;
+                if (e.touches.length === 1) {
+                    dragging = true;
+                    startX = e.touches[0].clientX - state.posX;
+                    startY = e.touches[0].clientY - state.posY;
+                } else if (e.touches.length === 2) {
+                    dragging = false;
+                    pinchStartDist = getDist(e.touches[0], e.touches[1]);
+                    pinchStartAngle = getAngle(e.touches[0], e.touches[1]);
+                    pinchStartScale = state.scale;
+                    pinchStartRot = state.rotation;
+                }
+            }, { passive: false });
+
+            studioStage.addEventListener('touchmove', (e) => {
+                if (state.screenLocked) return;
+                e.preventDefault();
+                if (e.touches.length === 1 && dragging) {
+                    state.posX = e.touches[0].clientX - startX;
+                    state.posY = e.touches[0].clientY - startY;
+                    applyTransformCSS();
+                } else if (e.touches.length === 2 && pinchStartDist > 0) {
+                    const curDist = getDist(e.touches[0], e.touches[1]);
+                    const curAngle = getAngle(e.touches[0], e.touches[1]);
+                    state.scale = Math.min(Math.max(pinchStartScale * (curDist / pinchStartDist), 0.15), 4);
+                    let r = pinchStartRot + (curAngle - pinchStartAngle);
+                    if (r > 180) r -= 360;
+                    if (r < -180) r += 360;
+                    state.rotation = r;
+                    syncTransformUI();
+                    applyTransformCSS();
+                }
+            }, { passive: false });
+
+            studioStage.addEventListener('touchend', () => {
+                dragging = false;
+                pinchStartDist = 0;
+            });
+
+            // Hỗ trợ chuột & con lăn trên máy tính
+            studioStage.addEventListener('mousedown', (e) => {
+                if (state.screenLocked) return;
+                dragging = true;
+                startX = e.clientX - state.posX;
+                startY = e.clientY - state.posY;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!dragging || state.screenLocked) return;
+                state.posX = e.clientX - startX;
+                state.posY = e.clientY - startY;
+                applyTransformCSS();
+            });
+            window.addEventListener('mouseup', () => { dragging = false; });
+            studioStage.addEventListener('wheel', (e) => {
+                if (state.screenLocked) return;
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.07 : 0.93;
+                state.scale = Math.min(Math.max(state.scale * factor, 0.15), 4);
+                syncTransformUI();
+                applyTransformCSS();
+            }, { passive: false });
+
+            // --- THANH TRƯỢT & NÚT ĐIỀU KHIỂN CÔNG CỤ ---
+            document.getElementById('rngOpacity').addEventListener('input', (e) => {
+                state.opacity = parseInt(e.target.value) / 100;
+                document.getElementById('lblOpacity').textContent = `${e.target.value}%`;
+                applyTransformCSS();
+            });
+
+            // Chế độ hòa trộn (Blend Mode)
+            document.querySelectorAll('.blend-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.blend-btn').forEach(b => {
+                        b.className = 'blend-btn py-2 px-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 transition';
+                    });
+                    btn.className = 'blend-btn active py-2 px-2 rounded-xl bg-sky-500/25 border border-sky-400 text-xs font-semibold text-white transition';
+                    state.blendMode = btn.dataset.blend;
+                    applyTransformCSS();
+                });
+            });
+
+            // Bật / Tắt Tách nét thông minh
+            function toggleEdgeMode() {
+                state.edgeEnabled = !state.edgeEnabled;
+                const btnMain = document.getElementById('btnToggleEdge');
+                const btnQuick = document.getElementById('btnQuickSketchFilter');
+
+                if (state.edgeEnabled) {
+                    btnMain.classList.add('bg-fuchsia-500/30', 'border-fuchsia-400', 'text-white');
+                    btnQuick.classList.add('bg-fuchsia-500/30', 'border-fuchsia-400');
+                    showToast('Đã bật Tách Nét Thông Minh');
+                } else {
+                    btnMain.classList.remove('bg-fuchsia-500/30', 'border-fuchsia-400', 'text-white');
+                    btnQuick.classList.remove('bg-fuchsia-500/30', 'border-fuchsia-400');
+                    showToast('Đã tắt Tách Nét');
+                }
+                renderImageCanvas();
+            }
+            document.getElementById('btnToggleEdge').addEventListener('click', toggleEdgeMode);
+            document.getElementById('btnQuickSketchFilter').addEventListener('click', toggleEdgeMode);
+
+            document.getElementById('rngEdgeStrength').addEventListener('input', (e) => {
+                state.edgeStrength = parseInt(e.target.value);
+                document.getElementById('lblEdgeStrength').textContent = `${state.edgeStrength}%`;
+                if (state.edgeEnabled) renderImageCanvas();
+            });
+
+            document.getElementById('btnToggleInvert').addEventListener('click', () => {
+                state.invertEnabled = !state.invertEnabled;
+                const btn = document.getElementById('btnToggleInvert');
+                btn.classList.toggle('bg-amber-500/30', state.invertEnabled);
+                btn.classList.toggle('border-amber-400', state.invertEnabled);
+                renderImageCanvas();
+                showToast(state.invertEnabled ? 'Đã đảo sang nét trắng' : 'Nét đen tiêu chuẩn');
+            });
+
+            // Kích cỡ, Xoay, Lật, Căn giữa
+            document.getElementById('rngScale').addEventListener('input', (e) => {
+                state.scale = parseInt(e.target.value) / 100;
+                document.getElementById('lblScale').textContent = `${e.target.value}%`;
+                applyTransformCSS();
+            });
+            document.getElementById('rngRotate').addEventListener('input', (e) => {
+                state.rotation = parseInt(e.target.value);
+                document.getElementById('lblRotate').textContent = `${state.rotation}°`;
+                applyTransformCSS();
+            });
+            document.getElementById('btnMirrorH').addEventListener('click', () => {
+                state.mirrorH = !state.mirrorH;
+                applyTransformCSS();
+                showToast('Đã lật ngang hình mẫu');
+            });
+            document.getElementById('btnCenterImage').addEventListener('click', () => {
+                state.posX = 0;
+                state.posY = -25;
+                applyTransformCSS();
+                showToast('Đã đưa ảnh về giữa màn hình');
+            });
+            document.getElementById('btnResetAllTransform').addEventListener('click', () => {
+                state.posX = 0;
+                state.posY = -25;
+                state.scale = 1;
+                state.rotation = 0;
+                state.mirrorH = false;
+                syncTransformUI();
+                applyTransformCSS();
+                showToast('Đã đặt lại kích cỡ & góc xoay');
+            });
+
+            // --- KHÓA MÀN HÌNH AN TOÀN (NHẤN GIỮ 1.5S HOẶC CHẠM 2 LẦN) ---
+            const lockOverlay = document.getElementById('lockScreenOverlay');
+            const btnUnlockHold = document.getElementById('btnUnlockHold');
+            const unlockProgressFill = document.getElementById('unlockProgressFill');
+
+            function lockScreen() {
+                state.screenLocked = true;
+                lockOverlay.classList.remove('hidden');
+                lockOverlay.classList.add('flex');
+                document.getElementById('topBar').classList.add('opacity-0', 'pointer-events-none');
+                document.getElementById('bottomControlDock').classList.add('opacity-0', 'pointer-events-none');
+            }
+
+            function unlockScreen() {
+                state.screenLocked = false;
+                lockOverlay.classList.add('hidden');
+                lockOverlay.classList.remove('flex');
+                document.getElementById('topBar').classList.remove('opacity-0', 'pointer-events-none');
+                document.getElementById('bottomControlDock').classList.remove('opacity-0', 'pointer-events-none');
+                unlockProgressFill.style.width = '0%';
+                showToast('Đã mở khóa màn hình');
+            }
+
+            document.getElementById('btnLockScreen').addEventListener('click', lockScreen);
+
+            // Logic nhấn giữ 1.5s hoặc chạm 2 lần để mở khóa
+            let holdTimer = null;
+            let holdAnimFrame = null;
+            let holdStart = 0;
+            let lastTapTime = 0;
+
+            function startUnlockHold(e) {
+                e.preventDefault();
+                const now = Date.now();
+                if (now - lastTapTime < 350) {
+                    // Chạm 2 lần liên tiếp -> Mở khóa ngay
+                    cancelUnlockHold();
+                    unlockScreen();
+                    return;
+                }
+                lastTapTime = now;
+
+                holdStart = performance.now();
+                function step(ts) {
+                    const elapsed = ts - holdStart;
+                    const pct = Math.min(100, (elapsed / 1500) * 100);
+                    unlockProgressFill.style.width = `${pct}%`;
+                    if (pct >= 100) {
+                        unlockScreen();
+                    } else {
+                        holdAnimFrame = requestAnimationFrame(step);
+                    }
+                }
+                holdAnimFrame = requestAnimationFrame(step);
+            }
+
+            function cancelUnlockHold() {
+                if (holdAnimFrame) cancelAnimationFrame(holdAnimFrame);
+                unlockProgressFill.style.width = '0%';
+            }
+
+            btnUnlockHold.addEventListener('touchstart', startUnlockHold, { passive: false });
+            btnUnlockHold.addEventListener('touchend', cancelUnlockHold);
+            btnUnlockHold.addEventListener('mousedown', startUnlockHold);
+            btnUnlockHold.addEventListener('mouseup', cancelUnlockHold);
+            btnUnlockHold.addEventListener('mouseleave', cancelUnlockHold);
+
+            // Ẩn / Hiện toàn bộ UI
+            document.getElementById('btnHideAllUI').addEventListener('click', () => {
+                state.uiHidden = true;
+                document.getElementById('topBar').classList.add('opacity-0', 'pointer-events-none');
+                document.getElementById('bottomControlDock').classList.add('opacity-0', 'pointer-events-none');
+                document.getElementById('btnRestoreUI').classList.remove('hidden');
+                document.getElementById('btnRestoreUI').classList.add('flex');
+                showToast('Đã ẩn toàn bộ công cụ');
+            });
+
+            document.getElementById('btnRestoreUI').addEventListener('click', () => {
+                state.uiHidden = false;
+                document.getElementById('topBar').classList.remove('opacity-0', 'pointer-events-none');
+                document.getElementById('bottomControlDock').classList.remove('opacity-0', 'pointer-events-none');
+                document.getElementById('btnRestoreUI').classList.add('hidden');
+                document.getElementById('btnRestoreUI').classList.remove('flex');
+            });
+
+            // --- LƯỚI CĂN TỶ LỆ (3x3, 4x4) ---
+            function renderGrid() {
+                gridCanvas.width = window.innerWidth;
+                gridCanvas.height = window.innerHeight;
+                const w = gridCanvas.width;
+                const h = gridCanvas.height;
+                gridCtx.clearRect(0, 0, w, h);
+
+                if (state.gridMode === 'none') return;
+                const n = state.gridMode === '3x3' ? 3 : 4;
+                gridCtx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+                gridCtx.lineWidth = 1.2;
+
+                for (let i = 1; i < n; i++) {
+                    gridCtx.beginPath();
+                    gridCtx.moveTo((w / n) * i, 0);
+                    gridCtx.lineTo((w / n) * i, h);
+                    gridCtx.stroke();
+
+                    gridCtx.beginPath();
+                    gridCtx.moveTo(0, (h / n) * i);
+                    gridCtx.lineTo(w, (h / n) * i);
+                    gridCtx.stroke();
+                }
+            }
+            document.getElementById('selGrid').addEventListener('change', (e) => {
+                state.gridMode = e.target.value;
+                renderGrid();
+            });
+            window.addEventListener('resize', renderGrid);
+
+            // --- CHỤP ẢNH THÀNH QUẢ & QUAY VIDEO QUÁ TRÌNH VẼ (MEDIARECORDER) ---
+            function drawCompositeFrame(ctx, w, h) {
+                // Vẽ nền (Camera hoặc Bảng Đèn)
+                if (state.mode === 'camera' && cameraVideo.videoWidth > 0) {
+                    const vw = cameraVideo.videoWidth;
+                    const vh = cameraVideo.videoHeight;
+                    const vRatio = vw / vh;
+                    const cRatio = w / h;
+                    let dw = w, dh = h, ox = 0, oy = 0;
+                    if (vRatio > cRatio) {
+                        dw = h * vRatio;
+                        ox = (w - dw) / 2;
+                    } else {
+                        dh = w / vRatio;
+                        oy = (h - dh) / 2;
+                    }
+                    ctx.save();
+                    ctx.translate(w / 2, h / 2);
+                    ctx.scale(state.camZoom, state.camZoom);
+                    ctx.drawImage(cameraVideo, -dw / 2 + ox, -dh / 2 + oy, dw, dh);
+                    ctx.restore();
+                } else {
+                    const lum = Math.round((state.lightBrightness / 100) * 255);
+                    ctx.fillStyle = `rgb(${lum}, ${lum}, ${lum})`;
+                    ctx.fillRect(0, 0, w, h);
+                }
+
+                // Vẽ hình mẫu AR mờ phía trên
+                if (state.sourceImg) {
+                    ctx.save();
+                    ctx.globalAlpha = state.opacity;
+                    ctx.translate(w / 2 + state.posX, h / 2 + state.posY);
+                    ctx.rotate(state.rotation * Math.PI / 180);
+                    ctx.scale(state.mirrorH ? -state.scale : state.scale, state.scale);
+                    ctx.drawImage(arImageCanvas, -arImageCanvas.width / 2, -arImageCanvas.height / 2);
+                    ctx.restore();
+                }
+            }
+
+            // Chụp lưu ảnh PNG
+            document.getElementById('btnSnapshot').addEventListener('click', () => {
+                const snap = document.createElement('canvas');
+                snap.width = window.innerWidth;
+                snap.height = window.innerHeight;
+                drawCompositeFrame(snap.getContext('2d'), snap.width, snap.height);
+
+                const a = document.createElement('a');
+                a.download = `ARDrawing-${Date.now()}.png`;
+                a.href = snap.toDataURL('image/png');
+                a.click();
+                showToast('Đã lưu ảnh chụp thành quả!');
+            });
+
+            // Quay video quá trình vẽ (Time-lapse / Video Recorder)
+            function startRecordingVideo() {
+                if (typeof MediaRecorder === 'undefined') {
+                    showToast('Trình duyệt của bạn chưa hỗ trợ quay video');
+                    return;
+                }
+                const recCanvas = document.createElement('canvas');
+                recCanvas.width = Math.min(window.innerWidth, 720);
+                recCanvas.height = Math.min(window.innerHeight, 1280);
+                const rCtx = recCanvas.getContext('2d');
+
+                function renderLoop() {
+                    if (!state.isRecording) return;
+                    drawCompositeFrame(rCtx, recCanvas.width, recCanvas.height);
+                    state.recordRenderFrameId = requestAnimationFrame(renderLoop);
+                }
+
+                try {
+                    const stream = recCanvas.captureStream(24);
+                    const mimeType = MediaRecorder.isTypeSupported('video/mp4')
+                        ? 'video/mp4'
+                        : (MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm');
+
+                    state.recordedChunks = [];
+                    state.mediaRecorder = new MediaRecorder(stream, { mimeType });
+                    state.mediaRecorder.ondataavailable = (e) => {
+                        if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+                    };
+                    state.mediaRecorder.onstop = () => {
+                        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+                        const blob = new Blob(state.recordedChunks, { type: mimeType });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `ARDrawing-Process-${Date.now()}.${ext}`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        showToast('Đã tải video quá trình vẽ về máy!');
+                    };
+
+                    state.isRecording = true;
+                    state.mediaRecorder.start();
+                    renderLoop();
+
+                    // Cập nhật UI ghi hình
+                    document.getElementById('recordingBadge').classList.remove('hidden');
+                    document.getElementById('recordingBadge').classList.add('flex');
+                    document.getElementById('btnRecordVideo').classList.add('bg-rose-500/30', 'border-rose-400');
+
+                    state.recordStartTime = Date.now();
+                    state.recordInterval = setInterval(() => {
+                        const sec = Math.floor((Date.now() - state.recordStartTime) / 1000);
+                        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+                        const s = String(sec % 60).padStart(2, '0');
+                        document.getElementById('recordTimer').textContent = `${m}:${s}`;
+                    }, 500);
+                    showToast('Đang quay video quá trình vẽ...');
+                } catch (err) {
+                    showToast('Không thể khởi tạo trình ghi video');
+                }
+            }
+
+            function stopRecordingVideo() {
+                if (!state.isRecording) return;
+                state.isRecording = false;
+                cancelAnimationFrame(state.recordRenderFrameId);
+                clearInterval(state.recordInterval);
+                if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+                    state.mediaRecorder.stop();
+                }
+                document.getElementById('recordingBadge').classList.add('hidden');
+                document.getElementById('recordingBadge').classList.remove('flex');
+                document.getElementById('btnRecordVideo').classList.remove('bg-rose-500/30', 'border-rose-400');
+                document.getElementById('recordTimer').textContent = '00:00';
+            }
+
+            document.getElementById('btnRecordVideo').addEventListener('click', () => {
+                if (state.isRecording) stopRecordingVideo();
+                else startRecordingVideo();
+            });
+            document.getElementById('btnStopRecordQuick').addEventListener('click', stopRecordingVideo);
+
+            // --- CHUYỂN TAB & THU GỌN BẢNG ĐIỀU KHIỂN ---
+            document.querySelectorAll('.dock-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.dock-tab').forEach(t => {
+                        t.classList.remove('active', 'bg-sky-500', 'text-white', 'shadow');
+                        t.classList.add('text-slate-300');
+                    });
+                    tab.classList.add('active', 'bg-sky-500', 'text-white', 'shadow');
+                    tab.classList.remove('text-slate-300');
+
+                    document.querySelectorAll('.dock-content').forEach(c => c.classList.add('hidden'));
+                    document.getElementById(tab.dataset.tab).classList.remove('hidden');
+                });
+            });
+
+            document.getElementById('btnToggleDock').addEventListener('click', () => {
+                state.dockOpen = !state.dockOpen;
+                const panel = document.getElementById('bottomDockPanel');
+                const icon = document.getElementById('iconToggleDock');
+                if (state.dockOpen) {
+                    panel.style.transform = 'translateY(0)';
+                    icon.className = 'fa-solid fa-chevron-down text-xs';
+                } else {
+                    panel.style.transform = 'translateY(100%)';
+                    icon.className = 'fa-solid fa-chevron-up text-xs';
+                }
+            });
+
+            // Khởi tạo dữ liệu ban đầu
+            initTemplates();
+            renderGrid();
+        });
+    </script>
+</body>
+</html>
